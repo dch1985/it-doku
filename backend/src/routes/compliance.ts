@@ -4,6 +4,7 @@ import { devAuthenticate } from '../middleware/auth.dev.middleware.js';
 import { tenantMiddleware } from '../middleware/tenant.middleware.js';
 import { ApplicationError } from '../middleware/errorHandler.js';
 import { complianceService } from '../services/compliance.service.js';
+import { extractReviewCommentUpdate } from './compliance.route-helpers.js';
 
 type UpdateFindingBody = {
   resolution?: string | null;
@@ -269,7 +270,7 @@ router.patch('/reviews/:id', async (req: Request, res: Response) => {
 
     const review = await complianceService.updateReviewRequest(req.params.id, {
       status: status as any,
-      comments: body?.comments ?? null,
+      comments: extractReviewCommentUpdate(body),
       tenantId: req.tenant?.id ?? null,
     });
 
