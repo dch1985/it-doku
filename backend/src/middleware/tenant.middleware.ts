@@ -88,6 +88,8 @@ export const tenantMiddleware = async (
       throw new ApplicationError('Tenant is inactive', 403);
     }
 
+    const isDevMode = process.env.NODE_ENV === 'development' || process.env.DEV_AUTH_ENABLED === 'true';
+
     // Check if user is authenticated and get their membership
     let tenantMember = null;
     if (req.user?.id) {
@@ -99,6 +101,10 @@ export const tenantMiddleware = async (
           },
         },
       });
+    }
+
+    if (req.user?.id && !tenantMember && !isDevMode) {
+      throw new ApplicationError('Tenant membership required', 403);
     }
 
     // Set tenant and membership in request
