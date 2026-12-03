@@ -51,6 +51,7 @@ export interface ReviewRequestUpdatePayload {
   status?: ReviewStatus;
   comments?: string | null;
   tenantId?: string | null;
+  actorId?: string | null;
 }
 
 export interface QualityFindingUpdatePayload {
@@ -307,7 +308,11 @@ export const complianceService = {
   async updateReviewRequest(id: string, payload: ReviewRequestUpdatePayload) {
     const review = await prisma.reviewRequest.findUnique({
       where: { id },
-      include: { document: { select: { tenantId: true } } },
+      select: {
+        id: true,
+        reviewerId: true,
+        document: { select: { tenantId: true } },
+      },
     });
 
     if (!review) {
@@ -316,6 +321,10 @@ export const complianceService = {
 
     if (payload.tenantId && review.document?.tenantId && payload.tenantId !== review.document.tenantId) {
       throw new ApplicationError('Zugriff auf dieses Review ist nicht erlaubt', 403);
+    }
+
+    if (!payload.actorId || review.reviewerId !== payload.actorId) {
+      throw new ApplicationError('Nur der zugewiesene Reviewer darf dieses Review aktualisieren', 403);
     }
 
     const data: Record<string, unknown> = {};
