@@ -24,6 +24,7 @@ const AUDIENCE_LEVELS = [
 ];
 
 const KNOWLEDGE_TYPES = ['CONCEPT', 'SYSTEM', 'CONTROL', 'PROCESS', 'ENTITY', 'FAQ', 'STANDARD'];
+const UNASSIGNED_DOCUMENT_VALUE = '__NONE__';
 
 export default function Centralize() {
   const { documents, loading } = useDocuments();
@@ -259,12 +260,15 @@ export default function Centralize() {
               onChange={(event) => setKnowledgeContent(event.target.value)}
               className="min-h-[140px]"
             />
-            <Select value={knowledgeDocumentId} onValueChange={setKnowledgeDocumentId}>
+            <Select
+              value={knowledgeDocumentId || UNASSIGNED_DOCUMENT_VALUE}
+              onValueChange={(value) => setKnowledgeDocumentId(value === UNASSIGNED_DOCUMENT_VALUE ? '' : value)}
+            >
               <SelectTrigger>
                 <SelectValue placeholder="Dokument zuordnen (optional)" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="">Keinem Dokument zugeordnet</SelectItem>
+                <SelectItem value={UNASSIGNED_DOCUMENT_VALUE}>Keinem Dokument zugeordnet</SelectItem>
                 {documents.map((document) => (
                   <SelectItem key={document.id} value={document.id}>
                     {document.title}
@@ -336,12 +340,15 @@ export default function Centralize() {
                             onChange={(event) => setEditingContent(event.target.value)}
                             className="min-h-[120px]"
                           />
-                          <Select value={editingDocumentId} onValueChange={setEditingDocumentId}>
+                          <Select
+                            value={editingDocumentId || UNASSIGNED_DOCUMENT_VALUE}
+                            onValueChange={(value) => setEditingDocumentId(value === UNASSIGNED_DOCUMENT_VALUE ? '' : value)}
+                          >
                             <SelectTrigger>
                               <SelectValue placeholder="Dokument (optional)" />
                             </SelectTrigger>
                             <SelectContent>
-                              <SelectItem value="">Keinem Dokument zugeordnet</SelectItem>
+                              <SelectItem value={UNASSIGNED_DOCUMENT_VALUE}>Keinem Dokument zugeordnet</SelectItem>
                               {documents.map((document) => (
                                 <SelectItem key={document.id} value={document.id}>
                                   {document.title}

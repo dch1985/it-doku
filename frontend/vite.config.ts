@@ -17,8 +17,17 @@ export default defineConfig({
   ],
   
   resolve: {
+    // Force a single React runtime instance for all hoisted workspace deps.
+    // Without this, Vite may load React 18 from the workspace root and React 19 from frontend/,
+    // which crashes the app with invalid hook call errors.
+    dedupe: ['react', 'react-dom'],
     alias: {
       '@': path.resolve(__dirname, './src'),
+      react: path.resolve(__dirname, './node_modules/react'),
+      'react/jsx-runtime': path.resolve(__dirname, './node_modules/react/jsx-runtime.js'),
+      'react/jsx-dev-runtime': path.resolve(__dirname, './node_modules/react/jsx-dev-runtime.js'),
+      'react-dom': path.resolve(__dirname, './node_modules/react-dom'),
+      'react-dom/client': path.resolve(__dirname, './node_modules/react-dom/client.js'),
     },
   },
 
