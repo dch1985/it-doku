@@ -11,6 +11,7 @@ import { Separator } from '@/components/ui/separator';
 import { Switch } from '@/components/ui/switch';
 
 const connectorTypes = ['GIT', 'TICKET_SYSTEM', 'DOCUMENT_REPO', 'CUSTOM'];
+const NO_CONNECTOR_VALUE = '__NONE__';
 
 export default function Automate() {
   const {
@@ -262,12 +263,15 @@ export default function Automate() {
               value={jobDocumentId}
               onChange={(event) => setJobDocumentId(event.target.value)}
             />
-            <Select value={jobConnectorId} onValueChange={setJobConnectorId}>
+            <Select
+              value={jobConnectorId || NO_CONNECTOR_VALUE}
+              onValueChange={(value) => setJobConnectorId(value === NO_CONNECTOR_VALUE ? '' : value)}
+            >
               <SelectTrigger>
                 <SelectValue placeholder="Connector (optional)" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="">Keiner</SelectItem>
+                <SelectItem value={NO_CONNECTOR_VALUE}>Keiner</SelectItem>
                 {connectorsQuery.data?.map((connector) => (
                   <SelectItem key={connector.id} value={connector.id}>
                     {connector.name}

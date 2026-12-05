@@ -13,6 +13,8 @@ import { toast } from 'sonner';
 
 const FORMATS = ['MARKDOWN', 'ASCIIDOC', 'XML'];
 const REVIEW_STATUSES = ['PENDING', 'APPROVED', 'CHANGES_REQUESTED', 'REJECTED'];
+const NO_DOCUMENT_SELECTED_VALUE = '__NONE__';
+const NO_REVIEWER_AVAILABLE_VALUE = '__NO_USERS__';
 
 export default function Comply() {
   const { documents } = useDocuments();
@@ -262,12 +264,15 @@ export default function Comply() {
           <p className="text-sm text-muted-foreground">
             Wähle zuerst ein Dokument, um Anforderungen, Controls oder Testfälle zu verlinken.
           </p>
-          <Select value={selectedDocumentId} onValueChange={setSelectedDocumentId}>
+          <Select
+            value={selectedDocumentId || NO_DOCUMENT_SELECTED_VALUE}
+            onValueChange={(value) => setSelectedDocumentId(value === NO_DOCUMENT_SELECTED_VALUE ? '' : value)}
+          >
             <SelectTrigger className="mt-3">
               <SelectValue placeholder="Dokument auswählen" />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="">Keines</SelectItem>
+              <SelectItem value={NO_DOCUMENT_SELECTED_VALUE}>Keines</SelectItem>
               {documents.map((document) => (
                 <SelectItem key={document.id} value={document.id}>
                   {document.title}
@@ -470,7 +475,7 @@ export default function Comply() {
                       {user.name} ({user.role})
                     </SelectItem>
                   ))}
-                  {users.length === 0 && <SelectItem value="" disabled>Keine Benutzer gefunden</SelectItem>}
+                  {users.length === 0 && <SelectItem value={NO_REVIEWER_AVAILABLE_VALUE} disabled>Keine Benutzer gefunden</SelectItem>}
                 </SelectContent>
               </Select>
               <Textarea
