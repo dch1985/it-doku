@@ -10,6 +10,8 @@
 - [ ] Configure Azure SQL Server firewall rules
 - [ ] Test database connection
 - [ ] Test authentication endpoints
+- [ ] Decide Automation mode (`AUTOMATION_RUN_IMMEDIATE` vs. queue/worker)
+- [ ] If `AUTOMATION_QUEUE_PROVIDER=servicebus`: set Service Bus connection + queue name
 
 ### Frontend
 
@@ -49,6 +51,44 @@ VITE_API_URL=https://your-backend-api.com/api
 VITE_AZURE_CLIENT_ID=your-client-id
 VITE_AZURE_TENANT_ID=your-tenant-id
 ```
+
+---
+
+## Automation Queue Operations
+
+### Runtime Modes
+
+- **Immediate mode (local/dev fast path):**
+  - `AUTOMATION_RUN_IMMEDIATE=true`
+  - Jobs are processed directly after `POST /api/automation/jobs`
+- **Queued mode (recommended for shared/prod setups):**
+  - `AUTOMATION_QUEUE_AUTORUN=true`
+  - `AUTOMATION_QUEUE_PROVIDER=memory` (single-process) or `servicebus` (distributed)
+
+> If both `AUTOMATION_RUN_IMMEDIATE=false` and `AUTOMATION_QUEUE_AUTORUN=false`, jobs stay `PENDING` until a worker handles them manually.
+
+### Worker Commands
+
+```bash
+cd backend
+
+# Process a single job manually
+npm run automation:job -- <jobId>
+
+# Start a long-running queue listener
+npm run automation:worker
+```
+
+### Service Bus Requirements
+
+When `AUTOMATION_QUEUE_PROVIDER=servicebus`, these variables are mandatory:
+
+```env
+AZURE_SERVICE_BUS_CONNECTION_STRING=Endpoint=sb://...
+AZURE_SERVICE_BUS_QUEUE_NAME=it-doku-automation
+```
+
+Without both variables, publish/subscribe fails with a runtime error.
 
 ---
 
@@ -92,5 +132,28 @@ npx prisma generate
 3. Test document CRUD operations
 4. Monitor error logs
 5. Set up Application Insights (optional)
-6. (Optional) Automationsjobs testen: `npm run automation:job -- <jobId>` oder Worker starten (`npm run automation:worker`).
+6. Validate automation/knowledge/compliance/search/analytics API paths.
 
+### Suggested Smoke Tests
+
+Use a valid auth token and tenant id from your environment:
+
+```bash
+export API_BASE="https://<backend-domain>/api"
+export TOKEN="<bearer-token>"
+export TENANT_ID="<tenant-id>"
+
+common_headers=(
+  -H "Authorization: Bearer $TOKEN"
+  -H "X-Tenant-ID: $TENANT_ID"
+  -H "Content-Type: application/json"
+)
+
+curl -s "$API_BASE/automation/jobs" "${common_headers[@]}"
+curl -s "$API_BASE/knowledge" "${common_headers[@]}"
+curl -s "$API_BASE/compliance/quality/findings" "${common_headers[@]}"
+curl -s "$API_BASE/search?q=review&type=knowledge" "${common_headers[@]}"
+curl -s "$API_BASE/analytics" "${common_headers[@]}"
+```
+
+Expected outcome: no 5xx responses and non-empty JSON envelope for each endpoint.

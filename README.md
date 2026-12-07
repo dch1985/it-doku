@@ -13,6 +13,7 @@
 ## ✨ Features
 
 ### 🎯 Core Features
+
 - **📝 Rich Text Editor** - Full-featured document editor with TipTap
 - **🤖 AI Chat Assistant** - Powered by Azure OpenAI GPT-4
 - **📁 File Management** - Upload, manage, and download attachments (PDF, Word, Excel, Images)
@@ -22,6 +23,7 @@
 - **📱 Responsive Design** - Works seamlessly on all devices
 
 ### 🚀 Advanced Features
+
 - **GitHub Integration** - Import repositories and README files
 - **Version History** - Track all document changes
 - **Export Options** - Export to PDF, Markdown, or JSON
@@ -36,6 +38,7 @@
 ## 🛠️ Tech Stack
 
 ### Frontend
+
 - **React 19** with TypeScript
 - **Vite** for blazing-fast development
 - **shadcn/ui** + Tailwind CSS for beautiful UI
@@ -44,6 +47,7 @@
 - **Sonner** for toast notifications
 
 ### Backend
+
 - **Express.js** with TypeScript
 - **Prisma ORM** for database management
 - **SQL Server** for data persistence (Azure SQL)
@@ -58,7 +62,8 @@
 ## 📦 Installation
 
 ### Prerequisites
-- Node.js 18+ 
+
+- Node.js 18+
 - npm or yarn
 - Azure SQL Server (or compatible SQL Server database)
 - Azure AD B2C App Registration (for authentication)
@@ -66,6 +71,7 @@
 - GitHub Personal Access Token (optional, for GitHub integration)
 
 ### Backend Setup
+
 ```bash
 # Clone the repository
 git clone https://github.com/dch1985/it-doku.git
@@ -100,6 +106,7 @@ npm run dev
 ```
 
 ### Frontend Setup
+
 ```bash
 # Install frontend dependencies
 cd ../frontend
@@ -119,12 +126,14 @@ npm run dev
 ```
 
 The application will be available at:
+
 - Frontend: `http://localhost:5173`
 - Backend API: `http://localhost:3001`
 
 ---
 
 ## 📚 Project Structure
+
 ```
 it-doku/
 ├── backend/
@@ -168,57 +177,106 @@ it-doku/
 
 ## 🔌 API Endpoints
 
-### Authentication
-- `GET /api/auth/me` - Get current authenticated user
-- `POST /api/auth/logout` - Logout
-- `GET /api/auth/verify` - Verify token
+> **Auth & Tenant-Kontext:** Die meisten Business-Endpunkte verwenden Authentifizierung plus Tenant-Scoping (`X-Tenant-ID`). Ohne Tenant-Kontext sind viele Antworten leer oder liefern einen Fehler.
 
-### Tenants
-- `GET /api/tenants` - List user's tenants
-- `GET /api/tenants/:id` - Get tenant details
-- `POST /api/tenants` - Create new tenant
-- `PATCH /api/tenants/:id` - Update tenant (OWNER/ADMIN only)
+### Core Platform
 
-### Documents
-- `GET /api/documents` - List all documents (filtered by tenant)
-- `GET /api/documents/:id` - Get document by ID
-- `POST /api/documents` - Create new document
-- `PUT /api/documents/:id` - Update document
-- `DELETE /api/documents/:id` - Delete document
+- `GET /api/health` - Health Check
+- `GET /api/docs` - API Übersicht
+- `GET /api/auth/me` - Aktuellen User lesen
+- `GET /api/tenants` - Verfügbare Tenants auflisten
+- `GET /api/documents` / `POST /api/documents` - Dokumente lesen/anlegen
+- `GET /api/documents/:id` / `PUT /api/documents/:id` / `DELETE /api/documents/:id` - Dokument bearbeiten/löschen
+- `GET /api/templates` - Tenant-/Global-Templates laden
+- `POST /api/chat` - KI-Chat auslösen
 
-> **Note:** All document endpoints require `X-Tenant-ID` or `X-Tenant-Slug` header for tenant isolation.
+### Automation (`/api/automation`)
 
-### File Upload
-- `POST /api/upload` - Upload file attachment
-- `GET /api/upload/document/:documentId` - Get document attachments
-- `GET /api/upload/:id` - Download attachment
-- `DELETE /api/upload/:id` - Delete attachment
+- `GET /connectors` / `POST /connectors` / `PATCH /connectors/:id`
+- `GET /jobs` / `POST /jobs` / `GET /jobs/:id`
+- `POST /jobs/:id/retry` / `POST /jobs/:id/cancel` / `POST /jobs/:id/approve`
+- `GET /suggestions` / `PATCH /suggestions/:id`
 
-### AI Chat
-- `POST /api/chat` - Send message to AI assistant
+### Knowledge & Search
 
-### GitHub Integration
-- `GET /api/github/repos/:username` - List user repositories
-- `GET /api/github/readme/:owner/:repo` - Get repository README
+- `GET /api/knowledge` / `POST /api/knowledge`
+- `PATCH /api/knowledge/:id` / `DELETE /api/knowledge/:id`
+- `GET /api/search?q=<term>&type=documents|knowledge`
 
-### Templates
-- `GET /api/templates` - List all templates (tenant-aware)
-- `GET /api/templates/:id` - Get template by ID
+### Compliance (`/api/compliance`)
+
+- `GET/POST /schemas`
+- `GET/POST /annotations`
+- `GET/POST /trace-links`
+- `GET /quality/findings` / `PATCH /quality/findings/:id`
+- `POST /quality/check`
+- `GET/POST /reviews` / `PATCH /reviews/:id`
+
+### Analytics
+
+- `GET /api/analytics` - KPI-Paket für System, Automate, Centralize und Comply
+
+---
+
+## 🔄 Workflow & Operations
+
+### 1) Automate: Connector → Job → Suggestion
+
+1. Connector anlegen (`POST /api/automation/connectors`), Typ wird serverseitig normalisiert (uppercase).
+2. Job starten (`POST /api/automation/jobs`) mit optionalem `documentId`, `connectorId`, `payload`.
+3. Ergebnis über `GET /api/automation/jobs` prüfen:
+   - `PENDING` / `RUNNING` / `COMPLETED` / `FAILED` / `CANCELLED`
+4. Bei `FAILED`: `POST /jobs/:id/retry`; bei blockierten Läufen: `POST /jobs/:id/cancel`.
+5. Vorschläge über `PATCH /api/automation/suggestions/:id` als `APPLIED` oder `DISMISSED` markieren.
+
+### 2) Centralize: Knowledge Nodes mit Dokumenten verknüpfen
+
+1. Knowledge Node erstellen (`POST /api/knowledge`) mit `content`, `type`, optional `documentId`.
+2. Für tenant-lokale, dokumentlose Nodes wird die Tenant-Zuordnung in `metadata` abgelegt.
+3. Global Search (`/api/search`) liefert sowohl Dokument- als auch Knowledge-Treffer mit Relevanz-Scoring.
+
+### 3) Comply: Qualität und Review-Zyklus
+
+1. Qualitätscheck per `POST /api/compliance/quality/check` mit `documentId` starten.
+2. Findings per `PATCH /api/compliance/quality/findings/:id` als `RESOLVE` oder `REOPEN` steuern.
+3. Review Requests per `POST /api/compliance/reviews` erstellen und über `PATCH /reviews/:id` statusführen (`PENDING`, `APPROVED`, `REJECTED`, `CHANGES_REQUESTED`).
+
+### Automation Queue Runbook (Backend)
+
+```bash
+cd backend
+
+# Einzelnen Job manuell ausführen (nutzt dieselbe Worker-Implementierung)
+npm run automation:job -- <jobId>
+
+# Worker-Listener starten (für Queue-Betrieb ohne Immediate-Mode)
+npm run automation:worker
+```
+
+**Betriebsmodi:**
+
+- `AUTOMATION_RUN_IMMEDIATE=true`: Job wird direkt beim Erstellen verarbeitet.
+- `AUTOMATION_QUEUE_AUTORUN=true`: Job wird publiziert, Consumer verarbeitet über Queue.
+- `AUTOMATION_QUEUE_PROVIDER=servicebus`: benötigt `AZURE_SERVICE_BUS_CONNECTION_STRING` + `AZURE_SERVICE_BUS_QUEUE_NAME`.
 
 ---
 
 ## 🎨 Screenshots
 
 ### Dashboard
+
 ![Dashboard](docs/screenshots/dashboard.png)
 
 ### Document Editor
+
 ![Editor](docs/screenshots/editor.png)
 
 ### AI Chat
+
 ![Chat](docs/screenshots/chat.png)
 
 ### File Upload
+
 ![Upload](docs/screenshots/upload.png)
 
 ---
@@ -226,12 +284,14 @@ it-doku/
 ## 🚀 Deployment
 
 ### Backend (Railway/Heroku)
+
 1. Push code to GitHub
 2. Connect repository to Railway/Heroku
 3. Set environment variables
 4. Deploy!
 
 ### Frontend (Vercel/Netlify)
+
 1. Push code to GitHub
 2. Connect repository to Vercel/Netlify
 3. Build command: `npm run build`
@@ -261,6 +321,7 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 ## 👨‍💻 Author
 
 **Driss Chaouat**
+
 - GitHub: [@dch1985](https://github.com/dch1985)
 - Role: IT Consultant - Microsoft 365 Cloud Services
 
@@ -278,6 +339,7 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 ## 📚 Documentation
 
 ### Implementation Guides
+
 - [Phase 1 & 2: Authentication & Multi-Tenancy](docs/PHASE_1_2_IMPLEMENTATION.md)
 - [Troubleshooting Guide](docs/TROUBLESHOOTING.md)
 - [Gap Analysis](docs/GAP_ANALYSIS.md)
@@ -289,16 +351,3 @@ For support, email driss.chaouat@example.com or open an issue on GitHub.
 ---
 
 <p align="center">Made with ❤️ by Driss Chaouat</p>
-
-### Automation Queue & Worker
-
-```bash
-# Einzelnen Job manuell ausführen (Job-ID siehe /api/automation/jobs)
-cd backend
-npm run automation:job -- <jobId>
-
-# Länger laufender Worker (Platzhalter für zukünftigen Queue-Provider)
-npm run automation:worker
-```
-
-> Tipp: Für lokale Tests `AUTOMATION_RUN_IMMEDIATE=true` setzen. In produktiven Setups kann stattdessen eine echte Queue (z. B. Azure Service Bus mit `AUTOMATION_QUEUE_PROVIDER=servicebus`) angeschlossen werden.
