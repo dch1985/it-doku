@@ -37,6 +37,12 @@ model Tenant {
   networkDevices    NetworkDevice[]
   customerPortals   CustomerPortal[]
   processRecordings ProcessRecording[]
+  templateSchemas   TemplateSchema[]
+  annotations       Annotation[]
+  traceLinks        TraceLink[]
+  sourceConnectors  SourceConnector[]
+  generationJobs    GenerationJob[]
+  conversationTraces ConversationTrace[]
 
   // Metadata
   createdAt DateTime @default(now())
@@ -93,6 +99,8 @@ model User {
   processRecordings ProcessRecording[]
   comments          Comment[]
   notifications     Notification[]
+  reviewRequestsCreated ReviewRequest[] @relation("ReviewRequester")
+  reviewAssignments     ReviewRequest[] @relation("Reviewer")
 
   // Metadata
   createdAt   DateTime  @default(now())
@@ -137,6 +145,13 @@ model Document {
   user           User            @relation(fields: [userId], references: [id])
   knowledgeNodes KnowledgeNode[]
   comments       Comment[]
+  reviewRequests ReviewRequest[]
+  annotations    Annotation[]
+  sourceTraceLinks TraceLink[] @relation("TraceLinkSourceDocument")
+  targetTraceLinks TraceLink[] @relation("TraceLinkTargetDocument")
+  generationJobs GenerationJob[]
+  updateSuggestions UpdateSuggestion[]
+  qualityFindings QualityFinding[]
 
   // Timestamps
   createdAt   DateTime  @default(now())
@@ -196,6 +211,7 @@ model Conversation {
   userId   String
   user     User      @relation(fields: [userId], references: [id])
   messages Message[]
+  traces   ConversationTrace[]
 
   // Context & Memory (as JSON strings)
   context  String? @db.NVarChar(Max)
@@ -227,6 +243,236 @@ model Message {
 
   @@index([conversationId])
   @@map("messages")
+}
+
+// ==========================================
+// ASSISTANT & AUTOMATION
+// ==========================================
+model ConversationTrace {
+  id      String @id @default(uuid())
+  question String @db.NVarChar(Max)
+  answer   String @db.NVarChar(Max)
+  audience String  @default("PRACTITIONER")
+  citations String? @db.NVarChar(Max)
+
+  tenantId String?
+  tenant   Tenant? @relation(fields: [tenantId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  conversationId String?
+  conversation   Conversation? @relation(fields: [conversationId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  createdAt DateTime @default(now())
+
+  @@index([tenantId])
+  @@index([conversationId])
+  @@index([createdAt])
+  @@map("conversation_traces")
+}
+
+model SourceConnector {
+  id   String @id @default(uuid())
+  name String
+  type String
+
+  config   String? @db.NVarChar(Max)
+  isActive Boolean @default(true)
+
+  tenantId String?
+  tenant   Tenant? @relation(fields: [tenantId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  generationJobs GenerationJob[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([tenantId])
+  @@index([isActive])
+  @@map("source_connectors")
+}
+
+model GenerationJob {
+  id     String @id @default(uuid())
+  status String @default("PENDING") // PENDING, RUNNING, COMPLETED, FAILED, CANCELLED
+  intent String @default("CREATE")
+
+  payload     String? @db.NVarChar(Max)
+  resultDraft String? @db.NVarChar(Max)
+  error       String? @db.NVarChar(Max)
+
+  tenantId String?
+  tenant   Tenant? @relation(fields: [tenantId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  documentId String?
+  document   Document? @relation(fields: [documentId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  sourceConnectorId String?
+  sourceConnector   SourceConnector? @relation(fields: [sourceConnectorId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  suggestions    UpdateSuggestion[]
+  qualityFindings QualityFinding[]
+
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  completedAt DateTime?
+
+  @@index([tenantId])
+  @@index([status])
+  @@index([documentId])
+  @@index([sourceConnectorId])
+  @@index([createdAt])
+  @@map("generation_jobs")
+}
+
+model UpdateSuggestion {
+  id     String @id @default(uuid())
+  title  String
+  status String @default("OPEN") // OPEN, APPLIED, DISMISSED
+
+  summary     String? @db.NVarChar(Max)
+  diffPreview String? @db.NVarChar(Max)
+  metadata    String? @db.NVarChar(Max)
+
+  generationJobId String
+  generationJob   GenerationJob @relation(fields: [generationJobId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  documentId String?
+  document   Document? @relation(fields: [documentId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+  resolvedAt DateTime?
+
+  @@index([generationJobId])
+  @@index([documentId])
+  @@index([status])
+  @@index([updatedAt])
+  @@map("update_suggestions")
+}
+
+model QualityFinding {
+  id       String @id @default(uuid())
+  category String
+  severity String
+  message  String @db.NVarChar(Max)
+
+  location   String?
+  resolution String? @db.NVarChar(Max)
+
+  generationJobId String?
+  generationJob   GenerationJob? @relation(fields: [generationJobId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  documentId String?
+  document   Document? @relation(fields: [documentId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  createdAt  DateTime  @default(now())
+  resolvedAt DateTime?
+
+  @@index([generationJobId])
+  @@index([documentId])
+  @@index([severity])
+  @@index([resolvedAt])
+  @@index([createdAt])
+  @@map("quality_findings")
+}
+
+model TemplateSchema {
+  id     String @id @default(uuid())
+  name   String
+  format String @default("MARKDOWN")
+  schema String @db.NVarChar(Max)
+
+  description String? @db.NVarChar(Max)
+  isGlobal    Boolean @default(false)
+
+  tenantId String?
+  tenant   Tenant? @relation(fields: [tenantId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([tenantId])
+  @@index([isGlobal])
+  @@index([updatedAt])
+  @@map("template_schemas")
+}
+
+model Annotation {
+  id         String @id @default(uuid())
+  documentId String
+  key        String
+  value      String @db.NVarChar(Max)
+
+  location String?
+
+  tenantId String?
+  tenant   Tenant? @relation(fields: [tenantId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  document Document @relation(fields: [documentId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  createdAt DateTime @default(now())
+
+  @@index([tenantId])
+  @@index([documentId])
+  @@index([key])
+  @@index([createdAt])
+  @@map("annotations")
+}
+
+model TraceLink {
+  id         String @id @default(uuid())
+  sourceType String
+  sourceId   String
+  targetType String
+  targetId   String
+
+  relationship String  @default("RELATES_TO")
+  metadata     String? @db.NVarChar(Max)
+
+  tenantId String?
+  tenant   Tenant? @relation(fields: [tenantId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  sourceDocumentId String?
+  sourceDocument   Document? @relation("TraceLinkSourceDocument", fields: [sourceDocumentId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  targetDocumentId String?
+  targetDocument   Document? @relation("TraceLinkTargetDocument", fields: [targetDocumentId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  createdAt DateTime @default(now())
+
+  @@index([tenantId])
+  @@index([sourceType, sourceId])
+  @@index([targetType, targetId])
+  @@index([sourceDocumentId])
+  @@index([targetDocumentId])
+  @@index([createdAt])
+  @@map("trace_links")
+}
+
+model ReviewRequest {
+  id String @id @default(uuid())
+
+  documentId String
+  document   Document @relation(fields: [documentId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  requestedBy String
+  requester   User @relation("ReviewRequester", fields: [requestedBy], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  reviewerId String
+  reviewer   User @relation("Reviewer", fields: [reviewerId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  status   String  @default("PENDING") // PENDING, APPROVED, REJECTED, CHANGES_REQUESTED
+  comments String? @db.NVarChar(Max)
+
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+  reviewedAt DateTime?
+
+  @@index([documentId])
+  @@index([requestedBy])
+  @@index([reviewerId])
+  @@index([status])
+  @@index([createdAt])
+  @@map("review_requests")
 }
 
 // ==========================================
