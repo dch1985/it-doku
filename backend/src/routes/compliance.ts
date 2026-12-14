@@ -157,13 +157,20 @@ router.post('/trace-links', async (req: Request, res: Response) => {
 
 router.get('/quality/findings', async (req: Request, res: Response) => {
   try {
+    if (!req.tenant?.id) {
+      throw new ApplicationError('Tenant-Kontext erforderlich', 400);
+    }
+
     const { documentId } = req.query;
-    const findings = await complianceService.listQualityFindings(documentId ? String(documentId) : undefined);
+    const findings = await complianceService.listQualityFindings(
+      req.tenant.id,
+      documentId ? String(documentId) : undefined,
+    );
 
     res.json(findings);
   } catch (error: any) {
     console.error('[Compliance] Failed to load quality findings', error);
-    res.status(500).json({
+    res.status(error.statusCode ?? 500).json({
       error: 'Failed to load quality findings',
       message: error.message ?? 'Unexpected error',
     });
@@ -172,6 +179,10 @@ router.get('/quality/findings', async (req: Request, res: Response) => {
 
 router.patch('/quality/findings/:id', async (req: Request, res: Response) => {
   try {
+    if (!req.tenant?.id) {
+      throw new ApplicationError('Tenant-Kontext erforderlich', 400);
+    }
+
     const body = req.body as UpdateFindingBody;
     const action = body?.action ? body.action.toUpperCase() : undefined;
 
@@ -179,7 +190,7 @@ router.patch('/quality/findings/:id', async (req: Request, res: Response) => {
       throw new ApplicationError(`Ungültige Aktion: ${action}`, 400);
     }
 
-    const finding = await complianceService.updateQualityFinding(req.params.id, {
+    const finding = await complianceService.updateQualityFinding(req.params.id, req.tenant.id, {
       action: action as 'RESOLVE' | 'REOPEN' | undefined,
       resolution: typeof body?.resolution === 'string' ? body.resolution : body?.resolution ?? null,
     });
@@ -196,12 +207,16 @@ router.patch('/quality/findings/:id', async (req: Request, res: Response) => {
 
 router.post('/quality/check', async (req: Request, res: Response) => {
   try {
+    if (!req.tenant?.id) {
+      throw new ApplicationError('Tenant-Kontext erforderlich', 400);
+    }
+
     const { documentId } = req.body ?? {};
     if (!documentId) {
       throw new ApplicationError('documentId ist erforderlich', 400);
     }
 
-    const findings = await complianceService.runQualityChecks(String(documentId));
+    const findings = await complianceService.runQualityChecks(String(documentId), req.tenant.id);
     res.json({
       documentId: String(documentId),
       findings,
@@ -266,10 +281,14 @@ router.patch('/reviews/:id', async (req: Request, res: Response) => {
   try {
     const body = req.body as UpdateReviewBody;
     const status = body?.status ? String(body.status).toUpperCase() : undefined;
+    const hasComments = Object.prototype.hasOwnProperty.call(body ?? {}, 'comments');
+    const comments = hasComments
+      ? (typeof body?.comments === 'string' ? body.comments : body?.comments ?? null)
+      : undefined;
 
     const review = await complianceService.updateReviewRequest(req.params.id, {
       status: status as any,
-      comments: body?.comments ?? null,
+      comments,
       tenantId: req.tenant?.id ?? null,
     });
 

@@ -1,4 +1,5 @@
 import { prisma } from '../lib/prisma.js';
+import { ApplicationError } from '../middleware/errorHandler.js';
 
 export interface AssistantQueryInput {
   question: string;
@@ -179,28 +180,45 @@ export const assistantService = {
   async appendConversation(input: AssistantQueryInput, answer: string, citations: AssistantCitation[] = []) {
     const normalizedAudience = normalizeAudience(input.audience);
     const question = input.question;
+    const effectiveTenantId = input.tenantId ?? 'PUBLIC';
+    const effectiveUserId = input.userId ?? 'SYSTEM';
 
     let conversationId = input.conversationId ?? null;
 
     if (conversationId) {
-      const updated = await prisma.conversation.update({
+      const existing = await prisma.conversation.findUnique({
         where: { id: conversationId },
-        data: {
-          updatedAt: new Date(),
-          messages: {
-            create: [
-              { role: 'USER', content: question },
-              { role: 'ASSISTANT', content: answer },
-            ],
-          },
+        select: {
+          id: true,
+          tenantId: true,
+          userId: true,
         },
-      }).catch(async () => {
+      });
+
+      if (existing) {
+        if (existing.tenantId !== effectiveTenantId || existing.userId !== effectiveUserId) {
+          throw new ApplicationError('Zugriff auf diese Konversation ist nicht erlaubt', 403);
+        }
+
+        await prisma.conversation.update({
+          where: { id: conversationId },
+          data: {
+            updatedAt: new Date(),
+            messages: {
+              create: [
+                { role: 'USER', content: question },
+                { role: 'ASSISTANT', content: answer },
+              ],
+            },
+          },
+        });
+      } else {
         const created = await prisma.conversation.create({
           data: {
             id: conversationId ?? undefined,
             title: input.title ?? 'Assistant Session',
-            tenantId: input.tenantId ?? 'PUBLIC',
-            userId: input.userId ?? 'SYSTEM',
+            tenantId: effectiveTenantId,
+            userId: effectiveUserId,
             messages: {
               create: [
                 { role: 'USER', content: question },
@@ -210,18 +228,13 @@ export const assistantService = {
           },
         });
         conversationId = created.id;
-        return created;
-      });
-
-      if (!updated) {
-        // conversation was recreated in catch block above
       }
     } else {
       const created = await prisma.conversation.create({
         data: {
           title: input.title ?? 'Assistant Session',
-          tenantId: input.tenantId ?? 'PUBLIC',
-          userId: input.userId ?? 'SYSTEM',
+          tenantId: effectiveTenantId,
+          userId: effectiveUserId,
           messages: {
             create: [
               { role: 'USER', content: question },
