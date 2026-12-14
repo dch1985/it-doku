@@ -13,6 +13,7 @@
 ## ✨ Features
 
 ### 🎯 Core Features
+
 - **📝 Rich Text Editor** - Full-featured document editor with TipTap
 - **🤖 AI Chat Assistant** - Powered by Azure OpenAI GPT-4
 - **📁 File Management** - Upload, manage, and download attachments (PDF, Word, Excel, Images)
@@ -22,6 +23,7 @@
 - **📱 Responsive Design** - Works seamlessly on all devices
 
 ### 🚀 Advanced Features
+
 - **GitHub Integration** - Import repositories and README files
 - **Version History** - Track all document changes
 - **Export Options** - Export to PDF, Markdown, or JSON
@@ -36,6 +38,7 @@
 ## 🛠️ Tech Stack
 
 ### Frontend
+
 - **React 19** with TypeScript
 - **Vite** for blazing-fast development
 - **shadcn/ui** + Tailwind CSS for beautiful UI
@@ -44,6 +47,7 @@
 - **Sonner** for toast notifications
 
 ### Backend
+
 - **Express.js** with TypeScript
 - **Prisma ORM** for database management
 - **SQL Server** for data persistence (Azure SQL)
@@ -58,7 +62,8 @@
 ## 📦 Installation
 
 ### Prerequisites
-- Node.js 18+ 
+
+- Node.js 18+
 - npm or yarn
 - Azure SQL Server (or compatible SQL Server database)
 - Azure AD B2C App Registration (for authentication)
@@ -66,6 +71,7 @@
 - GitHub Personal Access Token (optional, for GitHub integration)
 
 ### Backend Setup
+
 ```bash
 # Clone the repository
 git clone https://github.com/dch1985/it-doku.git
@@ -100,6 +106,7 @@ npm run dev
 ```
 
 ### Frontend Setup
+
 ```bash
 # Install frontend dependencies
 cd ../frontend
@@ -119,12 +126,14 @@ npm run dev
 ```
 
 The application will be available at:
+
 - Frontend: `http://localhost:5173`
-- Backend API: `http://localhost:3001`
+- Backend API: `http://localhost:3002` (or your configured `PORT`)
 
 ---
 
 ## 📚 Project Structure
+
 ```
 it-doku/
 ├── backend/
@@ -136,13 +145,16 @@ it-doku/
 │   │   │   ├── documents.ts   # Document CRUD
 │   │   │   ├── templates.ts   # Templates management
 │   │   │   ├── github.ts      # GitHub integration
-│   │   │   └── upload.ts      # File upload handling
+│   │   │   ├── upload.ts      # File upload handling
+│   │   │   ├── automation.ts  # Generation jobs, connectors, suggestions
+│   │   │   ├── compliance.ts  # Findings, traceability, review workflow
+│   │   │   └── knowledge.ts   # Knowledge node management
 │   │   ├── services/          # Business logic
 │   │   ├── lib/               # Utilities
 │   │   └── index.ts           # Server entry point
 │   └── uploads/               # File storage directory
 │
-├── frontend-new/
+├── frontend/
 │   ├── src/
 │   │   ├── components/        # Reusable components
 │   │   │   ├── ui/           # shadcn/ui components
@@ -154,6 +166,9 @@ it-doku/
 │   │   │   ├── Documents.tsx
 │   │   │   ├── DocumentDetail.tsx
 │   │   │   ├── Analytics.tsx
+│   │   │   ├── Automate.tsx
+│   │   │   ├── Centralize.tsx
+│   │   │   ├── Comply.tsx
 │   │   │   └── Settings.tsx
 │   │   ├── hooks/            # Custom React hooks
 │   │   ├── stores/           # State management
@@ -169,17 +184,20 @@ it-doku/
 ## 🔌 API Endpoints
 
 ### Authentication
+
 - `GET /api/auth/me` - Get current authenticated user
 - `POST /api/auth/logout` - Logout
 - `GET /api/auth/verify` - Verify token
 
 ### Tenants
+
 - `GET /api/tenants` - List user's tenants
 - `GET /api/tenants/:id` - Get tenant details
 - `POST /api/tenants` - Create new tenant
 - `PATCH /api/tenants/:id` - Update tenant (OWNER/ADMIN only)
 
 ### Documents
+
 - `GET /api/documents` - List all documents (filtered by tenant)
 - `GET /api/documents/:id` - Get document by ID
 - `POST /api/documents` - Create new document
@@ -189,36 +207,125 @@ it-doku/
 > **Note:** All document endpoints require `X-Tenant-ID` or `X-Tenant-Slug` header for tenant isolation.
 
 ### File Upload
+
 - `POST /api/upload` - Upload file attachment
 - `GET /api/upload/document/:documentId` - Get document attachments
 - `GET /api/upload/:id` - Download attachment
 - `DELETE /api/upload/:id` - Delete attachment
 
 ### AI Chat
+
 - `POST /api/chat` - Send message to AI assistant
 
 ### GitHub Integration
+
 - `GET /api/github/repos/:username` - List user repositories
 - `GET /api/github/readme/:owner/:repo` - Get repository README
 
 ### Templates
+
 - `GET /api/templates` - List all templates (tenant-aware)
 - `GET /api/templates/:id` - Get template by ID
+
+### Automation & Efficiency (`/api/automation`)
+
+- `GET /api/automation/connectors` - List tenant + global connectors
+- `POST /api/automation/connectors` - Create connector (`name`, `type`, optional JSON `config`)
+- `PATCH /api/automation/connectors/:id` - Activate/deactivate tenant-owned connectors (`isActive`)
+- `GET /api/automation/jobs` - List generation jobs with suggestions/findings snapshot
+- `POST /api/automation/jobs` - Create generation job (`intent`, optional `documentId`, `connectorId`, `payload`)
+- `GET /api/automation/jobs/:id` - Get single job with details
+- `POST /api/automation/jobs/:id/retry` - Retry failed/cancelled/completed jobs (not running jobs)
+- `POST /api/automation/jobs/:id/cancel` - Cancel `PENDING`/`RUNNING` jobs
+- `POST /api/automation/jobs/:id/approve` - Mark completed draft as approved
+- `GET /api/automation/suggestions` - List update suggestions
+- `PATCH /api/automation/suggestions/:id` - Set suggestion status (`OPEN`, `APPLIED`, `DISMISSED`, ...)
+
+### Compliance Workflow (`/api/compliance`)
+
+- `GET/POST /api/compliance/schemas` - List or create compliance template schemas
+- `GET/POST /api/compliance/annotations` - Manage annotations (`documentId`, `key`, `value`, optional `location`)
+- `GET/POST /api/compliance/trace-links` - Create traceability links between requirements, controls, and docs
+- `GET /api/compliance/quality/findings` - List quality findings (optional `documentId`)
+- `PATCH /api/compliance/quality/findings/:id` - Resolve or reopen findings (`action: RESOLVE|REOPEN`)
+- `POST /api/compliance/quality/check` - Re-run quality checks for one document (`documentId`)
+- `GET/POST /api/compliance/reviews` - List review requests or create one (`documentId`, `reviewerId`)
+- `PATCH /api/compliance/reviews/:id` - Update review status/comments
+
+### Knowledge Nodes (`/api/knowledge`)
+
+- `GET /api/knowledge` - List knowledge nodes (optional `documentId`)
+- `POST /api/knowledge` - Create knowledge node (`content`, `type`, optional `documentId/tags/metadata/connections`)
+- `PATCH /api/knowledge/:id` - Update knowledge node
+- `DELETE /api/knowledge/:id` - Delete knowledge node
+
+> **Important tenant rule:** tenant-aware APIs rely on authentication plus `X-Tenant-ID` header. Missing or wrong tenant context causes empty results or authorization errors.
+
+---
+
+## 🧭 Operational Runbooks
+
+### 1) Automation job lifecycle
+
+1. Create or activate a connector (`/api/automation/connectors`).
+2. Start a generation job (`POST /api/automation/jobs`) with optional `documentId` and `payload`.
+3. Track status (`PENDING` → `RUNNING` → `COMPLETED|FAILED|CANCELLED`) via `/api/automation/jobs`.
+4. Review produced suggestions/findings and decide:
+   - Retry failed jobs (`/jobs/:id/retry`)
+   - Cancel long-running jobs (`/jobs/:id/cancel`)
+   - Approve finished drafts (`/jobs/:id/approve`)
+   - Mark suggestions as `APPLIED` or `DISMISSED`
+
+### 2) Compliance review cycle
+
+1. Define schema baselines (`/api/compliance/schemas`).
+2. Attach mandatory annotations and trace links (`/annotations`, `/trace-links`).
+3. Trigger quality checks (`/quality/check`) and resolve findings.
+4. Create review requests (`/reviews`) and update status until approval.
+
+### 3) Knowledge coverage maintenance
+
+1. Create knowledge nodes for missing concepts/processes (`POST /api/knowledge`).
+2. Prefer linking nodes to a `documentId` when possible.
+3. Periodically review orphan nodes (without linked documents) and re-attach or remove stale entries.
+
+---
+
+## ⚙️ Automation Queue & Worker
+
+```bash
+# Execute one job manually (job ID from /api/automation/jobs)
+cd backend
+npm run automation:job -- <jobId>
+
+# Start worker process for continuous processing
+npm run automation:worker
+```
+
+Queue execution behavior:
+
+- `AUTOMATION_QUEUE_AUTORUN=true` → jobs are queued/published.
+- `AUTOMATION_RUN_IMMEDIATE=true` → jobs run in-process on creation/retry.
+- If both are `false`, jobs remain `PENDING` until processed manually.
 
 ---
 
 ## 🎨 Screenshots
 
 ### Dashboard
+
 ![Dashboard](docs/screenshots/dashboard.png)
 
 ### Document Editor
+
 ![Editor](docs/screenshots/editor.png)
 
 ### AI Chat
+
 ![Chat](docs/screenshots/chat.png)
 
 ### File Upload
+
 ![Upload](docs/screenshots/upload.png)
 
 ---
@@ -226,12 +333,14 @@ it-doku/
 ## 🚀 Deployment
 
 ### Backend (Railway/Heroku)
+
 1. Push code to GitHub
 2. Connect repository to Railway/Heroku
 3. Set environment variables
 4. Deploy!
 
 ### Frontend (Vercel/Netlify)
+
 1. Push code to GitHub
 2. Connect repository to Vercel/Netlify
 3. Build command: `npm run build`
@@ -261,6 +370,7 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 ## 👨‍💻 Author
 
 **Driss Chaouat**
+
 - GitHub: [@dch1985](https://github.com/dch1985)
 - Role: IT Consultant - Microsoft 365 Cloud Services
 
@@ -278,6 +388,7 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 ## 📚 Documentation
 
 ### Implementation Guides
+
 - [Phase 1 & 2: Authentication & Multi-Tenancy](docs/PHASE_1_2_IMPLEMENTATION.md)
 - [Troubleshooting Guide](docs/TROUBLESHOOTING.md)
 - [Gap Analysis](docs/GAP_ANALYSIS.md)
@@ -289,16 +400,3 @@ For support, email driss.chaouat@example.com or open an issue on GitHub.
 ---
 
 <p align="center">Made with ❤️ by Driss Chaouat</p>
-
-### Automation Queue & Worker
-
-```bash
-# Einzelnen Job manuell ausführen (Job-ID siehe /api/automation/jobs)
-cd backend
-npm run automation:job -- <jobId>
-
-# Länger laufender Worker (Platzhalter für zukünftigen Queue-Provider)
-npm run automation:worker
-```
-
-> Tipp: Für lokale Tests `AUTOMATION_RUN_IMMEDIATE=true` setzen. In produktiven Setups kann stattdessen eine echte Queue (z. B. Azure Service Bus mit `AUTOMATION_QUEUE_PROVIDER=servicebus`) angeschlossen werden.
