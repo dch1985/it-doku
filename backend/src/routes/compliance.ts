@@ -269,7 +269,8 @@ router.patch('/reviews/:id', async (req: Request, res: Response) => {
 
     const review = await complianceService.updateReviewRequest(req.params.id, {
       status: status as any,
-      comments: body?.comments ?? null,
+      // Preserve PATCH semantics: omitted comments must not clear persisted data.
+      comments: body?.comments,
       tenantId: req.tenant?.id ?? null,
     });
 
