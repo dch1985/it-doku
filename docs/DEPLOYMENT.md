@@ -116,7 +116,8 @@ Development shortcut:
 Example flow:
 
 ```bash
-BASE_URL="http://localhost:3001/api"
+# z. B. http://localhost:3002/api (siehe VITE_API_URL) oder deine produktive API-URL
+BASE_URL="http://localhost:<backend-port>/api"
 TENANT_ID="<tenant-id>"
 
 # 1) Connector anlegen

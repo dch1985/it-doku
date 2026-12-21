@@ -127,9 +127,9 @@ router.get("/", async (req: Request, res: Response) => {
 **Lösung:**
 
 ```bash
-curl -H "X-Tenant-ID: <tenant-id>" http://localhost:3001/api/automation/jobs
+curl -H "X-Tenant-ID: <tenant-id>" <backend-url>/api/automation/jobs
 # oder
-curl -H "X-Tenant-Slug: <tenant-slug>" http://localhost:3001/api/automation/jobs
+curl -H "X-Tenant-Slug: <tenant-slug>" <backend-url>/api/automation/jobs
 ```
 
 Für lokale Entwicklung kann `NODE_ENV=development` oder `DEV_AUTH_ENABLED=true` den strikten Tenant-Zwang lockern (nur für Dev-Workflows geeignet).
