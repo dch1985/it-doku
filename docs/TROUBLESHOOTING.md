@@ -5,8 +5,9 @@
 ### Ursache: Azure SQL Server Firewall blockiert Verbindung
 
 **Fehlermeldung:**
+
 ```
-Cannot open server 'itdokusql1969' requested by the login. 
+Cannot open server 'itdokusql1969' requested by the login.
 Client with IP address '87.169.155.196' is not allowed to access the server.
 ```
 
@@ -23,6 +24,7 @@ Client with IP address '87.169.155.196' is not allowed to access the server.
 7. Speichere die Änderungen (kann bis zu 5 Minuten dauern)
 
 **Alternative via Azure CLI:**
+
 ```bash
 az sql server firewall-rule create \
   --resource-group <your-resource-group> \
@@ -37,6 +39,7 @@ az sql server firewall-rule create \
 Falls du für die Entwicklung eine lokale Datenbank verwenden möchtest:
 
 1. Ändere `backend/prisma/schema.prisma`:
+
 ```prisma
 datasource db {
   provider = "sqlite"  // Statt "sqlserver"
@@ -45,6 +48,7 @@ datasource db {
 ```
 
 2. Führe Migrationen aus:
+
 ```bash
 cd backend
 npx prisma migrate dev --name init
@@ -52,6 +56,7 @@ npx prisma generate
 ```
 
 3. Erstelle einen Demo-User:
+
 ```bash
 npx prisma studio
 # Oder via SQL:
@@ -91,36 +96,152 @@ Falls du die Firewall-Regel nicht sofort ändern kannst, implementiere eine Fall
 
 ```typescript
 // backend/src/routes/documents.ts
-router.get('/', async (req: Request, res: Response) => {
+router.get("/", async (req: Request, res: Response) => {
   try {
     const documents = await prisma.document.findMany({
-      orderBy: { updatedAt: 'desc' }
-    })
-    res.json(documents)
+      orderBy: { updatedAt: "desc" },
+    });
+    res.json(documents);
   } catch (error: any) {
     // Fallback: Return empty array if database is unavailable
-    if (error.code === 'P1001' || error.message.includes('firewall')) {
-      console.warn('[Documents] Database firewall issue - returning empty array')
-      return res.json([])
+    if (error.code === "P1001" || error.message.includes("firewall")) {
+      console.warn(
+        "[Documents] Database firewall issue - returning empty array",
+      );
+      return res.json([]);
     }
-    throw error
+    throw error;
   }
-})
+});
 ```
+
+## Problemgruppe: Automation / Queue / Worker
+
+### Problem: `Tenant identifier required. Please provide X-Tenant-ID or X-Tenant-Slug header.`
+
+**Ursache:**
+
+- `/api/automation/*` verwendet Tenant-Middleware.
+- In Produktion ist ein Tenant-Header Pflicht.
+
+**Lösung:**
+
+```bash
+curl -H "X-Tenant-ID: <tenant-id>" <backend-url>/api/automation/jobs
+# oder
+curl -H "X-Tenant-Slug: <tenant-slug>" <backend-url>/api/automation/jobs
+```
+
+Für lokale Entwicklung kann `NODE_ENV=development` oder `DEV_AUTH_ENABLED=true` den strikten Tenant-Zwang lockern (nur für Dev-Workflows geeignet).
+
+### Problem: `Service Bus Provider ausgewählt, aber AZURE_SERVICE_BUS_CONNECTION_STRING oder AZURE_SERVICE_BUS_QUEUE_NAME fehlt.`
+
+**Ursache:**
+
+- `AUTOMATION_QUEUE_PROVIDER=servicebus` gesetzt, aber Pflichtvariablen fehlen.
+
+**Lösung:**
+
+1. Entweder Service-Bus-Konfiguration vollständig setzen:
+   ```env
+   AUTOMATION_QUEUE_PROVIDER=servicebus
+   AZURE_SERVICE_BUS_CONNECTION_STRING=Endpoint=sb://...
+   AZURE_SERVICE_BUS_QUEUE_NAME=generation-jobs
+   ```
+2. Oder auf lokale Queue umstellen:
+   ```env
+   AUTOMATION_QUEUE_PROVIDER=memory
+   ```
+
+### Problem: Jobs bleiben dauerhaft auf `PENDING`
+
+**Ursache (typisch):**
+
+- Weder `AUTOMATION_RUN_IMMEDIATE=true` noch `AUTOMATION_QUEUE_AUTORUN=true` gesetzt.
+- Queue-Modus aktiv, aber kein konsumierender Prozess verarbeitet Nachrichten.
+
+**Lösung:**
+
+- Für lokale, synchrone Verarbeitung:
+  ```env
+  AUTOMATION_RUN_IMMEDIATE=true
+  AUTOMATION_QUEUE_AUTORUN=false
+  ```
+- Für Queue-Verarbeitung:
+  ```env
+  AUTOMATION_QUEUE_AUTORUN=true
+  AUTOMATION_QUEUE_PROVIDER=memory
+  ```
+  oder mit Service Bus:
+  ```env
+  AUTOMATION_QUEUE_AUTORUN=true
+  AUTOMATION_QUEUE_PROVIDER=servicebus
+  AZURE_SERVICE_BUS_CONNECTION_STRING=...
+  AZURE_SERVICE_BUS_QUEUE_NAME=...
+  ```
+
+### Problem: Worker läuft, verarbeitet aber keine Jobs
+
+**Ursache:**
+
+- Bei `AUTOMATION_QUEUE_PROVIDER=memory` ist die Queue pro Prozess isoliert.
+- API-Prozess und Worker-Prozess teilen sich dann keine Nachrichten.
+
+**Lösung:**
+
+- Für Multi-Prozess-Betrieb Service Bus verwenden (`servicebus` Provider).
+- Alternativ Jobs im API-Prozess direkt laufen lassen (`AUTOMATION_RUN_IMMEDIATE=true`).
+
+### Problem: Connector kann nicht deaktiviert werden (`Globale Connectoren können nicht angepasst werden`)
+
+**Ursache:**
+
+- Connector hat `tenantId = null` (global).
+- Global Connectoren sind per Tenant-API absichtlich schreibgeschützt.
+
+**Lösung:**
+
+- Tenant-spezifischen Connector verwenden oder globalen Datensatz administrativ pflegen.
+
+### Problem: `Job kann in seinem aktuellen Status nicht abgebrochen werden`
+
+**Ursache:**
+
+- `cancel` ist nur für `PENDING` und `RUNNING` erlaubt.
+
+**Lösung:**
+
+- Nur aktive Jobs abbrechen. Für fehlgeschlagene Jobs stattdessen `retry` verwenden.
+
+### Problem: Unerwartet viele Quality Findings bei neuen Drafts
+
+**Ursache:**
+
+- Der aktuelle Draft-Generator erzeugt standardmäßig TODO-Blöcke.
+- Quality-Checks markieren TODO/fehlenden Kontext/fehlenden Review-Hinweis.
+
+**Lösung:**
+
+- Draft redaktionell nachbearbeiten:
+  - TODOs entfernen
+  - Kontextabschnitt ergänzen (`## Kontext` oder `## Context`)
+  - Review-/Freigabeprozess explizit dokumentieren
 
 ## Weitere häufige Probleme
 
 ### Backend läuft nicht
+
 - Prüfe ob Port 3001 frei ist: `netstat -ano | findstr :3001`
 - Starte Backend: `cd backend && npm run dev`
 
 ### Frontend kann Backend nicht erreichen
+
 - Prüfe CORS-Einstellungen im Backend
 - Prüfe ob `VITE_API_URL` in `frontend/.env` korrekt gesetzt ist
 - Prüfe Browser-Konsole für CORS-Fehler
 
 ### Datenbank-Fehler
+
 - Prüfe `DATABASE_URL` in `backend/.env`
 - Führe Prisma Migrationen aus: `npx prisma migrate dev`
 - Generiere Prisma Client: `npx prisma generate`
-
