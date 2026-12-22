@@ -21,6 +21,36 @@ type UpdateReviewBody = {
   comments?: string | null;
 };
 
+function hasOwnField(body: unknown, key: string): boolean {
+  return Boolean(body && typeof body === 'object' && Object.prototype.hasOwnProperty.call(body, key));
+}
+
+export function normalizeFindingUpdateBody(body: UpdateFindingBody | undefined) {
+  const action = body?.action ? body.action.toUpperCase() : undefined;
+  const resolutionProvided = hasOwnField(body, 'resolution');
+  const resolution = resolutionProvided
+    ? typeof body?.resolution === 'string'
+      ? body.resolution
+      : body?.resolution ?? null
+    : undefined;
+
+  return {
+    action,
+    resolution,
+  };
+}
+
+export function normalizeReviewUpdateBody(body: UpdateReviewBody | undefined) {
+  const status = body?.status ? String(body.status).toUpperCase() : undefined;
+  const commentsProvided = hasOwnField(body, 'comments');
+  const comments = commentsProvided ? body?.comments ?? null : undefined;
+
+  return {
+    status,
+    comments,
+  };
+}
+
 const router = Router();
 const isDevMode = process.env.NODE_ENV === 'development' || process.env.DEV_AUTH_ENABLED === 'true';
 
@@ -173,7 +203,8 @@ router.get('/quality/findings', async (req: Request, res: Response) => {
 router.patch('/quality/findings/:id', async (req: Request, res: Response) => {
   try {
     const body = req.body as UpdateFindingBody;
-    const action = body?.action ? body.action.toUpperCase() : undefined;
+    const normalized = normalizeFindingUpdateBody(body);
+    const action = normalized.action;
 
     if (action && action !== 'RESOLVE' && action !== 'REOPEN') {
       throw new ApplicationError(`Ungültige Aktion: ${action}`, 400);
@@ -181,7 +212,7 @@ router.patch('/quality/findings/:id', async (req: Request, res: Response) => {
 
     const finding = await complianceService.updateQualityFinding(req.params.id, {
       action: action as 'RESOLVE' | 'REOPEN' | undefined,
-      resolution: typeof body?.resolution === 'string' ? body.resolution : body?.resolution ?? null,
+      resolution: normalized.resolution,
     });
 
     res.json(finding);
@@ -265,11 +296,11 @@ router.post('/reviews', async (req: Request, res: Response) => {
 router.patch('/reviews/:id', async (req: Request, res: Response) => {
   try {
     const body = req.body as UpdateReviewBody;
-    const status = body?.status ? String(body.status).toUpperCase() : undefined;
+    const normalized = normalizeReviewUpdateBody(body);
 
     const review = await complianceService.updateReviewRequest(req.params.id, {
-      status: status as any,
-      comments: body?.comments ?? null,
+      status: normalized.status as any,
+      comments: normalized.comments,
       tenantId: req.tenant?.id ?? null,
     });
 
