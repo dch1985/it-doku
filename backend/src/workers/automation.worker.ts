@@ -1,7 +1,7 @@
 #!/usr/bin/env ts-node
 import 'dotenv/config';
 import { automationService } from '../services/automation.service.js';
-import { automationQueue } from '../lib/automation.queue.js';
+import { automationQueue, automationQueueProvider } from '../lib/automation.queue.js';
 
 async function processSingleJob(jobId: string) {
   console.info(`[AutomationWorker] Processing job ${jobId}`);
@@ -27,6 +27,9 @@ async function processSingleJob(jobId: string) {
         console.info('[AutomationWorker] Job finished', message.jobId);
       } catch (error: any) {
         console.error('[AutomationWorker] Job failed', message.jobId, error?.message ?? error);
+        if (automationQueueProvider === 'servicebus') {
+          throw error;
+        }
       }
     });
     console.info('[AutomationWorker] Listener active (provider:', process.env.AUTOMATION_QUEUE_PROVIDER ?? 'memory', ')');

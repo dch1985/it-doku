@@ -1,4 +1,9 @@
-import { ServiceBusClient, ServiceBusMessage } from '@azure/service-bus';
+import {
+  ProcessErrorArgs,
+  ServiceBusClient,
+  ServiceBusMessage,
+  ServiceBusReceivedMessage,
+} from '@azure/service-bus';
 
 export interface GenerationJobMessage {
   jobId: string;
@@ -6,12 +11,15 @@ export interface GenerationJobMessage {
 }
 
 const provider = process.env.AUTOMATION_QUEUE_PROVIDER ?? 'memory';
+export const automationQueueProvider = provider;
 const serviceBusConnectionString = process.env.AZURE_SERVICE_BUS_CONNECTION_STRING;
 const serviceBusQueueName = process.env.AZURE_SERVICE_BUS_QUEUE_NAME;
 
 let serviceBusClient: ServiceBusClient | null = null;
 let serviceBusSender: ReturnType<ServiceBusClient['createSender']> | null = null;
 let serviceBusReceiver: ReturnType<ServiceBusClient['createReceiver']> | null = null;
+
+type QueueMessageHandler = (message: GenerationJobMessage) => Promise<void> | void;
 
 async function ensureServiceBus() {
   if (!serviceBusClient) {
@@ -36,20 +44,26 @@ async function sendViaServiceBus(message: GenerationJobMessage) {
   await serviceBusSender!.sendMessages(sbMessage);
 }
 
-function subscribeViaServiceBus(handler: (message: GenerationJobMessage) => Promise<void> | void) {
-  serviceBusReceiver!.subscribe({
-    async processMessage(message) {
+export function createServiceBusSubscriber(handler: QueueMessageHandler) {
+  return {
+    async processMessage(message: ServiceBusReceivedMessage) {
       try {
         const body = message.body as GenerationJobMessage;
         await handler(body);
       } catch (error) {
         console.error('[AutomationQueue] Fehler beim Verarbeiten einer Service Bus Nachricht', error);
+        // Re-throwing keeps failed deliveries from being auto-completed by the SDK.
+        throw error;
       }
     },
-    async processError(args) {
+    async processError(args: ProcessErrorArgs) {
       console.error('[AutomationQueue] Service Bus Fehler', args.error);
     },
-  });
+  };
+}
+
+function subscribeViaServiceBus(handler: QueueMessageHandler) {
+  serviceBusReceiver!.subscribe(createServiceBusSubscriber(handler));
 }
 
 // Sehr einfache In-Memory-Queue als Platzhalter für Azure Service Bus, RabbitMQ o.Ä.

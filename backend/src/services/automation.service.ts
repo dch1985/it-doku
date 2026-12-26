@@ -1,5 +1,5 @@
 import { prisma } from '../lib/prisma.js';
-import { automationQueue } from '../lib/automation.queue.js';
+import { automationQueue, automationQueueProvider } from '../lib/automation.queue.js';
 import { generateDocumentDraft } from '../lib/openai.client.js';
 
 const AUTO_RUN_ON_PUBLISH = process.env.AUTOMATION_QUEUE_AUTORUN === 'true';
@@ -415,6 +415,9 @@ if (AUTO_RUN_ON_PUBLISH) {
       await automationService.processJob(jobId);
     } catch (error) {
       console.error('[AutomationService] Failed to process queued job', jobId, error);
+      if (automationQueueProvider === 'servicebus') {
+        throw error;
+      }
     }
   });
 }
