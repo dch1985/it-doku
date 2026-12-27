@@ -179,10 +179,15 @@ router.patch('/quality/findings/:id', async (req: Request, res: Response) => {
       throw new ApplicationError(`Ungültige Aktion: ${action}`, 400);
     }
 
-    const finding = await complianceService.updateQualityFinding(req.params.id, {
+    const findingPayload: UpdateFindingBody = {
       action: action as 'RESOLVE' | 'REOPEN' | undefined,
-      resolution: typeof body?.resolution === 'string' ? body.resolution : body?.resolution ?? null,
-    });
+    };
+
+    if (Object.prototype.hasOwnProperty.call(body ?? {}, 'resolution')) {
+      findingPayload.resolution = body?.resolution ?? null;
+    }
+
+    const finding = await complianceService.updateQualityFinding(req.params.id, findingPayload);
 
     res.json(finding);
   } catch (error: any) {
@@ -266,12 +271,19 @@ router.patch('/reviews/:id', async (req: Request, res: Response) => {
   try {
     const body = req.body as UpdateReviewBody;
     const status = body?.status ? String(body.status).toUpperCase() : undefined;
-
-    const review = await complianceService.updateReviewRequest(req.params.id, {
-      status: status as any,
-      comments: body?.comments ?? null,
+    const reviewPayload: Parameters<typeof complianceService.updateReviewRequest>[1] = {
       tenantId: req.tenant?.id ?? null,
-    });
+    };
+
+    if (status) {
+      reviewPayload.status = status as Parameters<typeof complianceService.updateReviewRequest>[1]['status'];
+    }
+
+    if (Object.prototype.hasOwnProperty.call(body ?? {}, 'comments')) {
+      reviewPayload.comments = body?.comments ?? null;
+    }
+
+    const review = await complianceService.updateReviewRequest(req.params.id, reviewPayload);
 
     res.json(review);
   } catch (error: any) {
