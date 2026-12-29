@@ -3,7 +3,7 @@ import { authenticate } from '../middleware/auth.middleware.js';
 import { devAuthenticate } from '../middleware/auth.dev.middleware.js';
 import { tenantMiddleware } from '../middleware/tenant.middleware.js';
 import { ApplicationError } from '../middleware/errorHandler.js';
-import { complianceService } from '../services/compliance.service.js';
+import { complianceService, type ReviewRequestUpdatePayload } from '../services/compliance.service.js';
 
 type UpdateFindingBody = {
   resolution?: string | null;
@@ -266,12 +266,18 @@ router.patch('/reviews/:id', async (req: Request, res: Response) => {
   try {
     const body = req.body as UpdateReviewBody;
     const status = body?.status ? String(body.status).toUpperCase() : undefined;
+    const updates: ReviewRequestUpdatePayload = { tenantId: req.tenant?.id ?? null };
 
-    const review = await complianceService.updateReviewRequest(req.params.id, {
-      status: status as any,
-      comments: body?.comments ?? null,
-      tenantId: req.tenant?.id ?? null,
-    });
+    if (status) {
+      updates.status = status as ReviewRequestUpdatePayload['status'];
+    }
+
+    // Preserve existing comments unless the client intentionally sends the field.
+    if (Object.prototype.hasOwnProperty.call(body ?? {}, 'comments')) {
+      updates.comments = body?.comments ?? null;
+    }
+
+    const review = await complianceService.updateReviewRequest(req.params.id, updates);
 
     res.json(review);
   } catch (error: any) {
