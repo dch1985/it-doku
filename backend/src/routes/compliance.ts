@@ -21,6 +21,13 @@ type UpdateReviewBody = {
   comments?: string | null;
 };
 
+export function normalizeReviewCommentsUpdate(body?: UpdateReviewBody): string | null | undefined {
+  if (!Object.prototype.hasOwnProperty.call(body ?? {}, 'comments')) {
+    return undefined;
+  }
+  return body?.comments ?? null;
+}
+
 const router = Router();
 const isDevMode = process.env.NODE_ENV === 'development' || process.env.DEV_AUTH_ENABLED === 'true';
 
@@ -269,7 +276,7 @@ router.patch('/reviews/:id', async (req: Request, res: Response) => {
 
     const review = await complianceService.updateReviewRequest(req.params.id, {
       status: status as any,
-      comments: body?.comments ?? null,
+      comments: normalizeReviewCommentsUpdate(body),
       tenantId: req.tenant?.id ?? null,
     });
 
